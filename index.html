@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+}
+
+
+function markNotSolution(card){
+// If card is a suspect, mark all combos with that suspect as ❌ for being the culprit with any item+room
+const isSus = DATA.suspects.some(s=>s.name===card);
+const isWeap = DATA.weapons.some(w=>w.name===card);
+const isRoom = DATA.rooms.some(r=>r.name===card);
+const S = DATA.suspects.map(s=>s.name); const W = DATA.weapons.map(w=>w.name); const R = DATA.rooms.map(r=>r.name);
+if (isSus){
+for (const w of W) for (const r of R) state.grid[key3(card,w,r)] = 2;
+} else if (isWeap){
+for (const s of S) for (const r of R) state.grid[key3(s,card,r)] = 2;
+} else if (isRoom){
+for (const s of S) for (const w of W) state.grid[key3(s,w,card)] = 2;
+}
+}
+
+
+// Click-to-cycle grid
+document.addEventListener('click', e=>{
+const td = e.target.closest('td[data-k]');
+if (!td) return;
+const k = td.getAttribute('data-k');
+const cur = state.grid[k] ?? 0;
+const nxt = (cur+1)%3; // 0 -> 1 -> 2 -> 0
+state.grid[k] = nxt;
+save(state);
+td.className = td.className.replace(/state-\d/, `state-${nxt}`);
+td.textContent = nxt==0?'·':(nxt==1?'✅':'❌');
+});
+
+
+// Accusation modal
+const modal = document.getElementById('accuseModal');
+const selS = document.getElementById('accuseSus');
+const selW = document.getElementById('accuseWeap');
+const selR = document.getElementById('accuseRoom');
+const feedback = document.getElementById('accuseFeedback');
+document.getElementById('cancelAccuse').onclick = ()=>{ modal.classList.remove('on') }
+document.getElementById('confirmAccuse').onclick = ()=>{
+const guess = { suspect: selS.value, weapon: selW.value, room: selR.value };
+state.turns += 1;
+const ok = guess.suspect===state.sol.suspect && guess.weapon===state.sol.weapon && guess.room===state.sol.room;
+if (ok){
+feedback.innerHTML = `🎉 Correct! <strong>${guess.suspect}</strong> with the <strong>${guess.weapon}</strong> in the <strong>${guess.room}</strong>.<br>New case has been generated so others can play too.`;
+// start a new case but keep notes
+const notes = state.notes; state = newCase(); state.notes = notes; save(state);
+} else {
+// give a helpful hint revealing one incorrect part
+const parts = ['suspect','weapon','room'];
+const wrong = parts.filter(p=>guess[p]!==state.sol[p]);
+const reveal = pick(wrong);
+feedback.innerHTML = `Not quite. Hint: <strong>${guess[reveal]}</strong> is NOT correct.`;
+// Also auto-mark that card as not solution
+markNotSolution(guess[reveal]); save(state); render();
+}
+};
+function openAccuse(){
+selS.innerHTML = DATA.suspects.map(s=>`<option>${s.name}</option>`).join('');
+selW.innerHTML = DATA.weapons.map(w=>`<option>${w.name}</option>`).join('');
+selR.innerHTML = DATA.rooms.map(r=>`<option>${r.name}</option>`).join('');
+feedback.textContent='';
+modal.classList.add('on');
+}
+
+
+function resetCase(){
+if (!confirm('Start a brand-new randomized case? Your notes will be kept.')) return;
+const notes = state.notes; state = newCase(); state.notes = notes; save(state); render();
+}
+
+
+// init
+render();
+</script>
+</body>
+</html>
